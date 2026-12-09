@@ -1,0 +1,540 @@
+{
+  "info": {
+    "_postman_id": "8f4f6f2e-4f8b-4f1a-9d7a-1b2c3d4e5f60",
+    "name": "Fake Twilio Server",
+    "description": "Postman collection for testing the local fake Twilio Messages API.\n\nStart the fake server first:\n\n    cd /home/py/Desktop/Project/sms-pkg\n    php artisan serve --port=8000\n\nThen select the 'Fake Twilio Server' environment and run the requests.\n\nImportant: message creation must use x-www-form-urlencoded, not JSON. The JSON request in 'Expected Errors' intentionally fails with Twilio error 21604.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "basic",
+    "basic": [
+      {
+        "key": "username",
+        "value": "{{accountSid}}",
+        "type": "string"
+      },
+      {
+        "key": "password",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "accountSid",
+      "value": "AC00000000000000000000000000000000"
+    },
+    {
+      "key": "authToken",
+      "value": "fake-auth-token"
+    },
+    {
+      "key": "from",
+      "value": "+15005550006"
+    },
+    {
+      "key": "to",
+      "value": "+15551234567"
+    },
+    {
+      "key": "messagingServiceSid",
+      "value": "MG00000000000000000000000000000000"
+    },
+    {
+      "key": "messageSid",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Messages",
+      "item": [
+        {
+          "name": "Create Message (SMS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test('Response contains a Twilio message SID', function () {",
+                  "    pm.expect(data.sid).to.match(/^SM[0-9a-f]{32}$/);",
+                  "});",
+                  "",
+                  "pm.test('Message is queued', function () {",
+                  "    pm.expect(data.status).to.eql('queued');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('messageSid', data.sid);",
+                  "console.log('Saved messageSid:', data.sid);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "To",
+                  "value": "{{to}}",
+                  "type": "text"
+                },
+                {
+                  "key": "From",
+                  "value": "{{from}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Body",
+                  "value": "Hello from Postman",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages.json"
+              ]
+            },
+            "description": "Sends an SMS through the fake server.\n\nThe response SID is saved to the collection variable `messageSid`, which is used by the Fetch, Redact, and Delete requests."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Message (Messaging Service)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test('Message is accepted by the Messaging Service', function () {",
+                  "    pm.expect(data.status).to.eql('accepted');",
+                  "});",
+                  "",
+                  "pm.test('Messaging Service SID is returned', function () {",
+                  "    pm.expect(data.messaging_service_sid).to.eql(pm.collectionVariables.get('messagingServiceSid'));",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('messageSid', data.sid);",
+                  "console.log('Saved messageSid:', data.sid);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "To",
+                  "value": "{{to}}",
+                  "type": "text"
+                },
+                {
+                  "key": "MessagingServiceSid",
+                  "value": "{{messagingServiceSid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Body",
+                  "value": "Hello from a Messaging Service",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages.json"
+              ]
+            },
+            "description": "Sends a message using MessagingServiceSid instead of From. The fake server uses TWILIO_FROM as the selected sender."
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test('Fetched the message SID from the create request', function () {",
+                  "    pm.expect(data.sid).to.eql(pm.collectionVariables.get('messageSid'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages/{{messageSid}}.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages",
+                "{{messageSid}}.json"
+              ]
+            },
+            "description": "Fetches the message created by 'Create Message (SMS)' or 'Create Message (Messaging Service)'. Run one of those first so `messageSid` is set."
+          },
+          "response": []
+        },
+        {
+          "name": "List Messages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test('Response contains a Twilio list envelope', function () {",
+                  "    pm.expect(data).to.have.property('messages');",
+                  "    pm.expect(data.messages).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages.json?PageSize=10&Page=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages.json"
+              ],
+              "query": [
+                {
+                  "key": "PageSize",
+                  "value": "10"
+                },
+                {
+                  "key": "Page",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "Lists messages with Twilio pagination."
+          },
+          "response": []
+        },
+        {
+          "name": "Redact Message Body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Body was redacted', function () {",
+                  "    pm.expect(pm.response.json().body).to.eql('');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "Body",
+                  "value": "",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages/{{messageSid}}.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages",
+                "{{messageSid}}.json"
+              ]
+            },
+            "description": "Updates an existing message by redacting its body. Run a create request first."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "",
+                  "pm.collectionVariables.unset('messageSid');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages/{{messageSid}}.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages",
+                "{{messageSid}}.json"
+              ]
+            },
+            "description": "Deletes the current message and clears the `messageSid` variable."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Wallet",
+      "item": [
+        {
+          "name": "Get Balance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test('Currency is USD', function () {",
+                  "    pm.expect(data.currency).to.eql('USD');",
+                  "});",
+                  "",
+                  "pm.test('Balance is returned', function () {",
+                  "    pm.expect(data.balance).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Balance.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Balance.json"
+              ]
+            },
+            "description": "Returns the fake wallet balance."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Expected Errors",
+      "item": [
+        {
+          "name": "Create Message - JSON Request (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Twilio error 21604 is returned', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql(21604);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"To\": \"{{to}}\",\n  \"From\": \"{{from}}\",\n  \"Body\": \"JSON should be rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages.json"
+              ]
+            },
+            "description": "This request intentionally uses JSON. Real Twilio only accepts application/x-www-form-urlencoded for message creation, so the fake server returns Twilio error 21604."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Message - No Auth (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Twilio error 20003 is returned', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql(20003);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "To",
+                  "value": "{{to}}",
+                  "type": "text"
+                },
+                {
+                  "key": "From",
+                  "value": "{{from}}",
+                  "type": "text"
+                },
+                {
+                  "key": "Body",
+                  "value": "No auth should fail",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/2010-04-01/Accounts/{{accountSid}}/Messages.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "2010-04-01",
+                "Accounts",
+                "{{accountSid}}",
+                "Messages.json"
+              ]
+            },
+            "description": "This request intentionally omits Basic Auth. The fake server returns Twilio error 20003."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
